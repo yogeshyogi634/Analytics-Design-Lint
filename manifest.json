@@ -1,0 +1,12 @@
+{
+  "name": "Design Lint Dev",
+  "id": "design-lint-dev-local",
+  "api": "1.0.0",
+  "main": "dist/code.js",
+  "ui": "dist/ui.html",
+  "editorType": ["figma", "dev"],
+  "capabilities": ["inspect"],
+  "networkAccess": {
+    "allowedDomains": ["none"]
+  }
+}
