@@ -39,10 +39,10 @@ const LibraryPage = ({ libraries = [], onUpdateLibraries, localStyles }) => {
   return (
     <div className="library-wrapper">
       <div className="library-description">
-        <h4 className="library-title">Local Styles</h4>
+        <h4 className="library-title">Local Design System</h4>
         <p>
-          Design Lint uses styles found in your file for suggestions and
-          automatic fixes first.
+          Design Lint uses styles, components, and variables found in your file
+          for suggestions and automatic fixes first.
         </p>
       </div>
       <ul className="library-list">
@@ -54,9 +54,13 @@ const LibraryPage = ({ libraries = [], onUpdateLibraries, localStyles }) => {
             />
           </div>
           <div className="library-list-item-content">
-            <h3 className="item-content-title">Local Styles</h3>
+            <h3 className="item-content-title">Local Design System</h3>
             <span className="item-content-styles">
               {localStyles.styles} styles
+              {localStyles.componentsCount > 0 &&
+                ` • ${localStyles.componentsCount} components`}
+              {localStyles.variablesCount > 0 &&
+                ` • ${localStyles.variablesCount} variables`}
             </span>
           </div>
         </li>
@@ -64,9 +68,12 @@ const LibraryPage = ({ libraries = [], onUpdateLibraries, localStyles }) => {
       <div className="library-description library-saved-section">
         <h4 className="library-title">Saved Libraries</h4>
         <div>
-          <p>Want to automatically fix errors using styles from a library?</p>
+          <p>
+            Want to save styles, components, and variables as a reusable
+            library?
+          </p>
           <ul>
-            <li>Open the file where the styles are defined.</li>
+            <li>Open the file where your design system is defined.</li>
             <li>Run the plugin and click "Save as Library."</li>
             <li>Restart Design Lint—your library is ready to use!</li>
           </ul>
@@ -95,6 +102,10 @@ const LibraryPage = ({ libraries = [], onUpdateLibraries, localStyles }) => {
                 <h3 className="item-content-title">{library.name}</h3>
                 <span className="item-content-styles">
                   {library.styles} styles
+                  {library.componentsCount > 0 &&
+                    ` • ${library.componentsCount} components`}
+                  {library.variablesCount > 0 &&
+                    ` • ${library.variablesCount} variables`}
                 </span>
               </div>
               <motion.button

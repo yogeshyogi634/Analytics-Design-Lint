@@ -1,5 +1,5 @@
 {
-  "name": "Design Lint Dev",
+  "name": "Design-Analytics",
   "id": "design-lint-dev-local",
   "api": "1.0.0",
   "main": "dist/code.js",
@@ -7,6 +7,6 @@
   "editorType": ["figma", "dev"],
   "capabilities": ["inspect"],
   "networkAccess": {
-    "allowedDomains": ["none"]
+    "allowedDomains": ["https://api.figma.com"]
   }
 }

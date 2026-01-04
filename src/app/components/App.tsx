@@ -5,6 +5,7 @@ import Navigation from "./Navigation";
 import NodeList from "./NodeList";
 import LibraryPage from "./LibraryPage";
 import StylesPage from "./StylesPage";
+import AnalysisPage from "./AnalysisPage";
 import PreloaderCSS from "./PreloaderCSS";
 import EmptyState from "./EmptyState";
 import Panel from "./Panel";
@@ -13,6 +14,7 @@ import BulkErrorList from "./BulkErrorList";
 import "../styles/figma.ds.css";
 import "../styles/ui.css";
 import "../styles/empty-state.css";
+import "../styles/analysis.css";
 import "react-tooltip/dist/react-tooltip.css";
 
 const App = ({}) => {
@@ -221,6 +223,7 @@ const App = ({}) => {
 
     window.onmessage = event => {
       const { type, message, errors, storage } = event.data.pluginMessage;
+
       if (type === "show-preloader") {
         setEmptyState(false);
       } else if (type === "show-empty-state") {
@@ -386,6 +389,8 @@ const App = ({}) => {
             />
           ) : activePage === "styles" ? (
             <StylesPage stylesInUse={stylesInUse} />
+          ) : activePage === "analysis" ? (
+            <AnalysisPage />
           ) : (
             <BulkErrorList
               libraries={libraries}

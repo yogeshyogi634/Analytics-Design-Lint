@@ -33,6 +33,10 @@ function Navigation(props) {
     props.onPageSelection("styles");
   };
 
+  const analysisClick = () => {
+    props.onPageSelection("analysis");
+  };
+
   const handleLintRulesChange = boolean => {
     props.updateLintRules(boolean);
   };
@@ -76,6 +80,13 @@ function Navigation(props) {
             whileTap={{ scale: 0.98, opacity: 0.8 }}
           >
             Styles
+          </motion.div>
+          <motion.div
+            className={`nav-item ${activePage === "analysis" ? "active" : ""}`}
+            onClick={analysisClick}
+            whileTap={{ scale: 0.98, opacity: 0.8 }}
+          >
+            Analysis
           </motion.div>
 
           <div className="nav-icon-wrapper">
