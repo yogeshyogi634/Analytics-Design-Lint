@@ -150,7 +150,7 @@ const AnalysisPage = () => {
   const exportComponentsList = () => {
     const components =
       analysisResult?.outsideElements?.violations?.components || [];
-    let exportText = `Components Outside Design System (${components.length} total)\n\n`;
+    let exportText = `Modified Design System Components (${components.length} total)\n\n`;
 
     components.forEach((component, index) => {
       exportText += `${index + 1}. ${component?.name || "Unnamed"}\n`;
@@ -159,7 +159,11 @@ const AnalysisPage = () => {
         exportText += `   Note: ${note}\n`;
       }
       exportText += `   Suggested Action: ${component?.suggestion ||
-        "Replace with design system component"}\n\n`;
+        "Review modifications or use original design system component"}\n`;
+      if (component?.originalComponent) {
+        exportText += `   Original Component: ${component.originalComponent}\n`;
+      }
+      exportText += "\n";
     });
 
     // Copy to clipboard
@@ -232,6 +236,7 @@ const AnalysisPage = () => {
     color: string;
   }) => {
     const isExpanded = expandedSection === title.toLowerCase();
+    const isVariables = title.toLowerCase() === "variables";
 
     return (
       <motion.div
@@ -279,7 +284,12 @@ const AnalysisPage = () => {
             transition={{ duration: 0.3 }}
           >
             <div className="details-section">
-              <h4>✅ Used from Design System ({analysis.used})</h4>
+              <h4>
+                {isVariables
+                  ? "✅ From Design System"
+                  : "✅ Unmodified Components"}{" "}
+                ({analysis.used})
+              </h4>
               <ul className="items-list">
                 {(analysis.usedItems || [])
                   .slice(0, 5)
@@ -296,31 +306,11 @@ const AnalysisPage = () => {
               </ul>
             </div>
 
-            <div className="details-section">
-              <h4>
-                ❌ Unused from Design System ({(analysis.unused || []).length})
-              </h4>
-              <ul className="items-list">
-                {(analysis.unused || [])
-                  .slice(0, 5)
-                  .map((item: any, index: number) => (
-                    <li key={index} className="item unused">
-                      {item?.name || "Unnamed"}
-                    </li>
-                  ))}
-                {(analysis.unused || []).length > 5 && (
-                  <li className="item-more">
-                    +{(analysis.unused || []).length - 5} more
-                  </li>
-                )}
-              </ul>
-            </div>
-
-            {(analysis.outsideItems || []).length > 0 && (
+            {!isVariables && (analysis.outsideItems || []).length > 0 && (
               <div className="details-section">
                 <h4>
-                  ⚠️ Outside Design System (
-                  {(analysis.outsideItems || []).length})
+                  🔄 Modified Components ({(analysis.outsideItems || []).length}
+                  )
                 </h4>
                 <ul className="items-list">
                   {(analysis.outsideItems || [])
@@ -373,6 +363,54 @@ const AnalysisPage = () => {
                     Find elements using manual values instead of design system
                   </span>
                 </div>
+              </div>
+            )}
+
+            {isVariables && (analysis.outsideItems || []).length > 0 && (
+              <div className="details-section">
+                <h4>
+                  ❌ Outside Design System (
+                  {(analysis.outsideItems || []).length})
+                </h4>
+                <ul className="items-list">
+                  {(analysis.outsideItems || [])
+                    .slice(0, 10)
+                    .map((item: any, index: number) => (
+                      <li
+                        key={index}
+                        className="item outside clickable"
+                        onClick={() => {
+                          if (item?.nodeId || item?.id) {
+                            navigateToElement(
+                              item.nodeId || item.id,
+                              item?.elementName || "Hardcoded Value"
+                            );
+                          }
+                        }}
+                        style={{
+                          cursor:
+                            item?.nodeId || item?.id ? "pointer" : "default"
+                        }}
+                        title={`Click to navigate to ${item?.elementName ||
+                          "Hardcoded Value"} in Figma`}
+                      >
+                        <span className="item-name">
+                          {item?.elementName || item?.name || "Hardcoded Value"}
+                        </span>
+                        <span className="item-type">
+                          {item?.currentValue || "Unknown Value"}
+                        </span>
+                        {(item?.nodeId || item?.id) && (
+                          <span className="nav-icon">→</span>
+                        )}
+                      </li>
+                    ))}
+                  {(analysis.outsideItems || []).length > 10 && (
+                    <li className="item-more">
+                      +{(analysis.outsideItems || []).length - 10} more
+                    </li>
+                  )}
+                </ul>
               </div>
             )}
           </motion.div>
@@ -463,7 +501,7 @@ const AnalysisPage = () => {
 
   return (
     <div className="analysis-wrapper">
-      <div className="analysis-header">
+      <div className="analysis-header ">
         <h2>Design System Analysis</h2>
         <p>
           Comparing against:{" "}
@@ -538,22 +576,22 @@ const AnalysisPage = () => {
               </span>
             </div>
             <div className="stat-status">
-              {(analysisResult?.categories?.components?.percentage || 0) >=
-              70 ? (
-                <span className="status-good">Design System ✓</span>
+              {(analysisResult?.categories?.components?.outsideItems || [])
+                .length === 0 ? (
+                <span className="status-good">Unmodified ✓</span>
               ) : (
                 <span className="status-warn">
                   {
                     (analysisResult?.categories?.components?.outsideItems || [])
                       .length
                   }{" "}
-                  need attention
+                  modified
                 </span>
               )}
             </div>
           </div>
 
-          <div className="summary-stat styles-stat">
+          {/* <div className="summary-stat styles-stat">
             <div className="stat-header">
               <span className="stat-icon">🎨</span>
               <span className="stat-title">Styles</span>
@@ -579,7 +617,7 @@ const AnalysisPage = () => {
                 </span>
               )}
             </div>
-          </div>
+          </div> */}
 
           <div className="summary-stat variables-stat">
             <div className="stat-header">
@@ -617,16 +655,16 @@ const AnalysisPage = () => {
             <div className="priority-item">
               <span className="priority-badge">High Priority</span>
               <span>
-                Replace{" "}
+                Review{" "}
                 {
                   (analysisResult?.categories?.components?.outsideItems || [])
                     .length
                 }{" "}
-                non-standard components
+                modified design system components
               </span>
             </div>
           )}
-          {(analysisResult?.categories?.styles?.outsideItems || []).length >
+          {/* {(analysisResult?.categories?.styles?.outsideItems || []).length >
             5 && (
             <div className="priority-item">
               <span className="priority-badge">Medium Priority</span>
@@ -639,7 +677,7 @@ const AnalysisPage = () => {
                 custom styles
               </span>
             </div>
-          )}
+          )} */}
         </div>
       </div>
 
@@ -660,7 +698,7 @@ const AnalysisPage = () => {
           icon="🧩"
           color="#3b82f6"
         />
-        <CategoryCard
+        {/* <CategoryCard
           title="Styles"
           analysis={
             analysisResult?.categories?.styles || {
@@ -674,7 +712,7 @@ const AnalysisPage = () => {
           }
           icon="🎨"
           color="#f59e0b"
-        />
+        /> */}
         <CategoryCard
           title="Variables"
           analysis={
@@ -717,12 +755,12 @@ const AnalysisPage = () => {
             </span>
             <span className="outside-label">Components</span>
           </div>
-          <div className="outside-item">
+          {/* <div className="outside-item">
             <span className="outside-count">
               {analysisResult?.outsideDesignSystem?.styles || 0}
             </span>
             <span className="outside-label">Styles</span>
-          </div>
+          </div> */}
           <div className="outside-item">
             <span className="outside-count">
               {analysisResult?.outsideDesignSystem?.variables || 0}
@@ -732,12 +770,12 @@ const AnalysisPage = () => {
         </div>
       </div>
 
-      {/* COMPONENTS OUTSIDE DESIGN SYSTEM - FOCUS AREA */}
+      {/* MODIFIED DESIGN SYSTEM COMPONENTS - FOCUS AREA */}
       {(analysisResult?.outsideElements?.violations?.components || []).length >
         0 && (
         <div className="components-outside-section">
           <div className="components-header">
-            <h3>🎯 Components Outside Design System</h3>
+            <h3>🔄 Modified Design System Components</h3>
             <div className="components-actions">
               <button
                 className="toggle-detailed-btn"
@@ -764,8 +802,8 @@ const AnalysisPage = () => {
               }{" "}
               components
             </strong>{" "}
-            that should be replaced with design system components. Click any
-            component to navigate to it in Figma.
+            from your design system that have been modified. Click any component
+            to navigate to it in Figma and review the changes.
           </p>
 
           <div className="violation-list">
@@ -785,7 +823,7 @@ const AnalysisPage = () => {
                   "Unnamed"} in Figma`}
               >
                 <div className="violation-header">
-                  <span className="violation-type">COMPONENT</span>
+                  <span className="violation-type">MODIFIED</span>
                   <span className="violation-element">
                     {component?.name || "Unnamed"}
                   </span>
@@ -794,8 +832,13 @@ const AnalysisPage = () => {
                 <div className="violation-details">
                   <span className="violation-suggestion">
                     {component?.suggestion ||
-                      "Replace with design system component"}
+                      "Review modifications or use original design system component"}
                   </span>
+                  {component?.originalComponent && (
+                    <span className="original-component">
+                      Original: {component.originalComponent}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}
@@ -826,8 +869,13 @@ const AnalysisPage = () => {
                           </div>
                           <div className="component-action">
                             {component?.suggestion ||
-                              "Replace with design system component"}
+                              "Review modifications or use original design system component"}
                           </div>
+                          {component?.originalComponent && (
+                            <div className="component-original">
+                              Original: {component.originalComponent}
+                            </div>
+                          )}
                         </div>
                         <button
                           className="navigate-btn"
@@ -868,22 +916,23 @@ const AnalysisPage = () => {
 
           <div className="components-footer">
             <p>
-              💡 Click any component above to navigate to it in Figma, then
-              replace it with an equivalent design system component
+              💡 Click any component above to navigate to it in Figma and review
+              the modifications made to the original design system component
             </p>
           </div>
         </div>
       )}
 
-      {/* NO COMPONENTS OUTSIDE - SUCCESS STATE */}
+      {/* NO MODIFIED COMPONENTS - SUCCESS STATE */}
       {(analysisResult?.outsideElements?.violations?.components || [])
         .length === 0 &&
         analysisResult && (
           <div className="components-success-section">
-            <h3>✅ All Components Use Design System</h3>
+            <h3>✅ All Design System Components Unmodified</h3>
             <p className="success-description">
-              Great! All components in this design are using your design system.
-              No component violations found.
+              Great! All design system components in this design are unmodified
+              and consistent with your design system. No component modifications
+              detected.
             </p>
           </div>
         )}

@@ -1927,19 +1927,19 @@ figma.ui.onmessage = msg => {
                 node.type === "FRAME" &&
                 // Look for frames with diverse child types (indicating complex UI)
                 node.children &&
-                  node.children.length >= 3 &&
-                  // Has multiple different node types (text, buttons, inputs, etc.)
-                  getUniqueChildTypes(node).length >= 2 &&
-                  // Has some visual structure (background, borders, etc.)
-                  ((node.fills &&
-                    node.fills.length > 0 &&
-                    node.fills !== figma.mixed) ||
-                    (node.strokes && node.strokes.length > 0) ||
-                    (node.effects && node.effects.length > 0)) &&
-                  // Not navigation or page-level containers
-                  !node.name.toLowerCase().includes("page") &&
-                  !node.name.toLowerCase().includes("screen") &&
-                  !isLikelyTextHeading(node);
+                node.children.length >= 3 &&
+                // Has multiple different node types (text, buttons, inputs, etc.)
+                getUniqueChildTypes(node).length >= 2 &&
+                // Has some visual structure (background, borders, etc.)
+                ((node.fills &&
+                  node.fills.length > 0 &&
+                  node.fills !== figma.mixed) ||
+                  (node.strokes && node.strokes.length > 0) ||
+                  (node.effects && node.effects.length > 0)) &&
+                // Not navigation or page-level containers
+                !node.name.toLowerCase().includes("page") &&
+                !node.name.toLowerCase().includes("screen") &&
+                !isLikelyTextHeading(node);
 
               // Helper to get unique child types
               function getUniqueChildTypes(frame) {
@@ -2110,74 +2110,181 @@ figma.ui.onmessage = msg => {
                 }
               }
 
-              // Collect used variables
-              if (
-                node.boundVariables &&
-                Object.keys(node.boundVariables).length > 0
-              ) {
-                const boundVariables = node.boundVariables;
-                const boundVariableKeys = Object.keys(boundVariables);
-                for (let i = 0; i < boundVariableKeys.length; i++) {
-                  const key = boundVariableKeys[i];
-                  const variableObject = boundVariables[key];
-                  let variableId;
+              // Enhanced variable collection - scan ALL variable usages
+              const scanNodeForVariables = (scanNode: SceneNode) => {
+                try {
+                  // 1. Check direct boundVariables
+                  if ("boundVariables" in scanNode && scanNode.boundVariables) {
+                    const boundVariables = scanNode.boundVariables;
+                    for (const [property, variableRef] of Object.entries(
+                      boundVariables
+                    )) {
+                      let variableId = null;
 
-                  if (key === "fills") {
-                    // Safe array access to prevent "invalid array length" error
-                    if (
-                      Array.isArray(variableObject) &&
-                      variableObject.length > 0
-                    ) {
-                      variableId = variableObject[0]?.id;
-                    } else {
-                      variableId = null;
-                    }
-                  } else if (key === "componentProperties") {
-                    if (variableObject && typeof variableObject === "object") {
-                      variableId = variableObject["Has Items"]?.id;
-                    } else {
-                      variableId = null;
-                    }
-                  } else {
-                    if (variableObject && typeof variableObject === "object") {
-                      variableId = variableObject.id;
-                    } else {
-                      variableId = null;
-                    }
-                  }
+                      if (property === "fills" && Array.isArray(variableRef)) {
+                        variableId = variableRef[0]?.id;
+                      } else if (
+                        property === "componentProperties" &&
+                        variableRef &&
+                        typeof variableRef === "object"
+                      ) {
+                        variableId = variableRef["Has Items"]?.id;
+                      } else if (
+                        variableRef &&
+                        typeof variableRef === "object" &&
+                        variableRef.id
+                      ) {
+                        variableId = variableRef.id;
+                      }
 
-                  if (
-                    variableId &&
-                    !usedVariables.find(v => v.id === variableId)
-                  ) {
-                    try {
-                      const variable = figma.variables.getVariableById(
-                        variableId
-                      );
-                      if (variable) {
-                        usedVariables.push({
-                          id: variable.id,
-                          key: variable.key,
-                          name: variable.name,
-                          type: variable.resolvedType,
-                          remote: variable.remote,
-                          nodeId: node.id,
-                          nodeName: node.name
-                        });
-                        if (usedVariables.length <= 10) {
-                          console.log(
-                            `Found variable: ${variable.name} (${
-                              variable.remote ? "remote" : "local"
-                            })`
+                      if (
+                        variableId &&
+                        !usedVariables.find(v => v.id === variableId)
+                      ) {
+                        try {
+                          const variable = figma.variables.getVariableById(
+                            variableId
+                          );
+                          if (variable) {
+                            usedVariables.push({
+                              id: variable.id,
+                              key: variable.key,
+                              name: variable.name,
+                              type: variable.resolvedType,
+                              remote: variable.remote,
+                              nodeId: scanNode.id,
+                              nodeName: scanNode.name,
+                              boundProperty: property,
+                              value:
+                                variable.valuesByMode[
+                                  Object.keys(variable.valuesByMode)[0]
+                                ]
+                            });
+                            console.log(
+                              `📍 Found variable "${variable.name}" on ${scanNode.name} (${property})`
+                            );
+                          }
+                        } catch (error) {
+                          console.warn(
+                            `Could not access variable ${variableId}`
                           );
                         }
                       }
-                    } catch (error) {
-                      // Variable might be deleted or inaccessible
                     }
                   }
+
+                  // 2. Check fills array for bound variables
+                  if ("fills" in scanNode && Array.isArray(scanNode.fills)) {
+                    scanNode.fills.forEach((fill, index) => {
+                      if (fill && fill.boundVariables) {
+                        for (const [property, variableRef] of Object.entries(
+                          fill.boundVariables
+                        )) {
+                          if (
+                            variableRef &&
+                            variableRef.id &&
+                            !usedVariables.find(v => v.id === variableRef.id)
+                          ) {
+                            try {
+                              const variable = figma.variables.getVariableById(
+                                variableRef.id
+                              );
+                              if (variable) {
+                                usedVariables.push({
+                                  id: variable.id,
+                                  key: variable.key,
+                                  name: variable.name,
+                                  type: variable.resolvedType,
+                                  remote: variable.remote,
+                                  nodeId: scanNode.id,
+                                  nodeName: scanNode.name,
+                                  boundProperty: `fills[${index}].${property}`,
+                                  value:
+                                    variable.valuesByMode[
+                                      Object.keys(variable.valuesByMode)[0]
+                                    ]
+                                });
+                                console.log(
+                                  `🎨 Found fill variable "${variable.name}" on ${scanNode.name}`
+                                );
+                              }
+                            } catch (error) {
+                              console.warn(
+                                `Could not access fill variable ${variableRef.id}`
+                              );
+                            }
+                          }
+                        }
+                      }
+                    });
+                  }
+
+                  // 3. Check strokes array for bound variables
+                  if (
+                    "strokes" in scanNode &&
+                    Array.isArray(scanNode.strokes)
+                  ) {
+                    scanNode.strokes.forEach((stroke, index) => {
+                      if (stroke && stroke.boundVariables) {
+                        for (const [property, variableRef] of Object.entries(
+                          stroke.boundVariables
+                        )) {
+                          if (
+                            variableRef &&
+                            variableRef.id &&
+                            !usedVariables.find(v => v.id === variableRef.id)
+                          ) {
+                            try {
+                              const variable = figma.variables.getVariableById(
+                                variableRef.id
+                              );
+                              if (variable) {
+                                usedVariables.push({
+                                  id: variable.id,
+                                  key: variable.key,
+                                  name: variable.name,
+                                  type: variable.resolvedType,
+                                  remote: variable.remote,
+                                  nodeId: scanNode.id,
+                                  nodeName: scanNode.name,
+                                  boundProperty: `strokes[${index}].${property}`,
+                                  value:
+                                    variable.valuesByMode[
+                                      Object.keys(variable.valuesByMode)[0]
+                                    ]
+                                });
+                                console.log(
+                                  `🖋️ Found stroke variable "${variable.name}" on ${scanNode.name}`
+                                );
+                              }
+                            } catch (error) {
+                              console.warn(
+                                `Could not access stroke variable ${variableRef.id}`
+                              );
+                            }
+                          }
+                        }
+                      }
+                    });
+                  }
+
+                  // 4. Recursively scan children
+                  if ("children" in scanNode && scanNode.children) {
+                    scanNode.children.forEach(child =>
+                      scanNodeForVariables(child)
+                    );
+                  }
+                } catch (error) {
+                  console.warn(
+                    `Error scanning variables in node ${scanNode.name ||
+                      scanNode.type}:`,
+                    error
+                  );
                 }
-              }
+              };
+
+              // Scan this node and all its children for variables
+              scanNodeForVariables(node);
             } catch (nodeError) {
               console.warn(
                 `Error processing node ${node.name || "unknown"}:`,

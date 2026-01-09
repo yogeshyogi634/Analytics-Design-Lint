@@ -53,20 +53,20 @@ function Navigation(props) {
     <div key="nav">
       <div className="navigation-wrapper">
         <nav className="nav">
-          <motion.div
+          {/* <motion.div
             className={`nav-item ${activePage === "bulk" ? "active" : ""}`}
             onClick={bulkListClick}
             whileTap={{ scale: 0.98, opacity: 0.8 }}
           >
             Errors List
-          </motion.div>
-          <motion.div
+          </motion.div> */}
+          {/* <motion.div
             className={`nav-item ${activePage === "layers" ? "active" : ""}`}
             onClick={layersClick}
             whileTap={{ scale: 0.98, opacity: 0.8 }}
           >
             Layers
-          </motion.div>
+          </motion.div> */}
           <motion.div
             className={`nav-item ${activePage === "library" ? "active" : ""}`}
             onClick={libraryClick}
@@ -74,13 +74,13 @@ function Navigation(props) {
           >
             Library
           </motion.div>
-          <motion.div
+          {/* <motion.div
             className={`nav-item ${activePage === "styles" ? "active" : ""}`}
             onClick={stylesClick}
             whileTap={{ scale: 0.98, opacity: 0.8 }}
           >
             Styles
-          </motion.div>
+          </motion.div> */}
           <motion.div
             className={`nav-item ${activePage === "analysis" ? "active" : ""}`}
             onClick={analysisClick}
@@ -100,14 +100,14 @@ function Navigation(props) {
             >
               <img src={require("../assets/refresh.svg")} />
             </motion.button>
-            <motion.button
+            {/* <motion.button
               className="icon icon--adjust icon--button settings-button"
               onClick={event => {
                 event.stopPropagation();
                 handlePanelVisible(true);
               }}
               whileTap={{ scale: 0.9, opacity: 0.8 }}
-            ></motion.button>
+            ></motion.button> */}
           </div>
         </nav>
       </div>

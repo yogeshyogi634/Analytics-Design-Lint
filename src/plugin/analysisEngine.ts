@@ -116,14 +116,12 @@ function compareComponents(
   currentComponents: any[],
   libraryComponents: any[]
 ): CategoryAnalysis {
-  console.log("=== 🚨 UPDATED AGGRESSIVE COMPONENT ANALYSIS (V2) ===");
+  console.log("=== 🔄 COMPONENT MODIFICATION ANALYSIS ===");
   console.log(`Current components to analyze: ${currentComponents.length}`);
   console.log(
     `Library components to compare against: ${libraryComponents.length}`
   );
-  console.log(
-    "🎯 This version FORCES state components to be design system components"
-  );
+  console.log("🎯 Detecting modified design system components");
 
   // Log all current component names for debugging
   console.log("📋 Current components found:");
@@ -137,7 +135,7 @@ function compareComponents(
   let used = 0;
   let total = 0;
   let usedItems = [];
-  let outsideItems = [];
+  let outsideItems = []; // This will now represent modified components
 
   try {
     if (currentComponents) {
@@ -148,102 +146,30 @@ function compareComponents(
         if (!component) continue;
 
         let isDesignSystem = false;
+        let isModified = false;
+        let matchedLibraryComponent = null;
         const componentName = component.name || "";
         const compNameLower = componentName.toLowerCase();
 
         console.log(`🔍 Analyzing component: "${componentName}"`);
 
-        // IMMEDIATE FORCE: These specific components MUST be design system
-        const forcedComponents = [
-          "Collapsed State",
-          "Master State=Collapsed",
-          "Master State=Expanded",
-          "collapsed state",
-          "master state=collapsed",
-          "master state=expanded"
-        ];
+        // STEP 1: Find matching design system component by key or name
+        const compKey = component.key || component.mainComponentKey;
 
-        if (
-          forcedComponents.includes(componentName) ||
-          forcedComponents.includes(compNameLower)
-        ) {
-          isDesignSystem = true;
-          console.log(
-            `🎯 FORCED MATCH: "${componentName}" is EXPLICITLY marked as design system component`
-          );
-        }
-
-        // STEP 1: AGGRESSIVE STATE COMPONENT DETECTION
-        if (!isDesignSystem) {
-          const stateComponentNames = [
-            "collapsed state",
-            "master state=collapsed",
-            "master state=expanded",
-            "expanded state",
-            "default state",
-            "hover state",
-            "active state",
-            "disabled state"
-          ];
-
-          const isExactStateMatch = stateComponentNames.some(
-            stateName =>
-              compNameLower === stateName ||
-              compNameLower.includes(stateName) ||
-              componentName === stateName
-          );
-
-          const containsStateKeywords =
-            compNameLower.includes("state") ||
-            compNameLower.includes("collapsed") ||
-            compNameLower.includes("master") ||
-            compNameLower.includes("expanded") ||
-            compNameLower.includes("variant") ||
-            /state.*=/.test(compNameLower);
-
-          if (isExactStateMatch || containsStateKeywords) {
-            isDesignSystem = true;
-            console.log(
-              `✅ STATE COMPONENT MATCH: "${componentName}" detected as design system state/variant`
-            );
-          }
-        }
-
-        // STEP 2: SPOC CONTAINERS AND CUSTOM FRAMES SHOULD BE FLAGGED AS OUTSIDE DESIGN SYSTEM
-        const isSPOCContainer =
-          compNameLower.startsWith("spoc-") ||
-          compNameLower.startsWith("spoc ") ||
-          compNameLower.includes("spoc-") ||
-          /spoc[-\s]?\d+/i.test(componentName) ||
-          compNameLower === "spoc" ||
-          componentName.match(/^SPOC[-\s]?\d+$/i);
-
-        if (!isDesignSystem && (component.isCustomFrame || isSPOCContainer)) {
-          console.log(
-            `⚠️ ${
-              isSPOCContainer ? "SPOC CONTAINER" : "CUSTOM FRAME"
-            } DETECTED: "${componentName}" - flagging as outside design system`
-          );
-          isDesignSystem = false; // Explicitly mark as NOT design system
-        }
-
-        // STEP 3: If not already matched, try other methods
-        if (!isDesignSystem) {
-          // Key matching
-          const compKey = component.key || component.mainComponentKey;
-          if (compKey && libraryComponents) {
-            for (let j = 0; j < libraryComponents.length; j++) {
-              const libComp = libraryComponents[j];
-              if (libComp && libComp.key === compKey) {
-                isDesignSystem = true;
-                console.log(`✅ KEY MATCH: "${componentName}" matched by key`);
-                break;
-              }
+        // Key matching first
+        if (compKey && libraryComponents) {
+          for (let j = 0; j < libraryComponents.length; j++) {
+            const libComp = libraryComponents[j];
+            if (libComp && libComp.key === compKey) {
+              isDesignSystem = true;
+              matchedLibraryComponent = libComp;
+              console.log(`✅ KEY MATCH: "${componentName}" matched by key`);
+              break;
             }
           }
         }
 
-        // STEP 4: Name matching
+        // Name matching if no key match
         if (!isDesignSystem && libraryComponents) {
           for (let j = 0; j < libraryComponents.length; j++) {
             const libComp = libraryComponents[j];
@@ -259,6 +185,7 @@ function compareComponents(
                 (compNameLower.includes("navbar") && libName.includes("navbar"))
               ) {
                 isDesignSystem = true;
+                matchedLibraryComponent = libComp;
                 console.log(
                   `✅ NAME MATCH: "${componentName}" matches "${libComp.name}"`
                 );
@@ -268,8 +195,48 @@ function compareComponents(
           }
         }
 
-        // FINAL RESULT
-        if (isDesignSystem) {
+        // STEP 2: Check for modifications if it's a design system component
+        if (isDesignSystem && matchedLibraryComponent) {
+          // Check if the component has been modified (detached/overrides)
+          const hasOverrides =
+            component.overrides && Object.keys(component.overrides).length > 0;
+          const isDetached =
+            component.mainComponent === null ||
+            component.mainComponent === undefined;
+
+          // Check for style differences (simplified check)
+          const hasStyleChanges =
+            component.fills !== matchedLibraryComponent.fills ||
+            component.strokes !== matchedLibraryComponent.strokes ||
+            component.effects !== matchedLibraryComponent.effects;
+
+          if (hasOverrides || isDetached || hasStyleChanges) {
+            isModified = true;
+            console.log(
+              `🔄 MODIFIED: "${componentName}" is a design system component but has been modified`
+            );
+          }
+        }
+
+        // STEP 3: Handle SPOC containers and custom frames (skip modification check)
+        const isSPOCContainer =
+          compNameLower.startsWith("spoc-") ||
+          compNameLower.startsWith("spoc ") ||
+          compNameLower.includes("spoc-") ||
+          /spoc[-\s]?\d+/i.test(componentName) ||
+          compNameLower === "spoc" ||
+          componentName.match(/^SPOC[-\s]?\d+$/i);
+
+        if (component.isCustomFrame || isSPOCContainer) {
+          // Skip SPOC containers and custom frames - they're not design system components
+          console.log(
+            `⏭️ SKIPPING: "${componentName}" - SPOC/Custom frame (not design system)`
+          );
+          continue;
+        }
+
+        // STEP 4: Categorize the component
+        if (isDesignSystem && !isModified) {
           used++;
           usedItems.push({
             ...component,
@@ -277,18 +244,21 @@ function compareComponents(
             type: component.type || "COMPONENT"
           });
           console.log(
-            `✅ DESIGN SYSTEM: "${componentName}" counted as design system component`
+            `✅ UNMODIFIED: "${componentName}" using design system component correctly`
           );
-        } else {
+        } else if (isDesignSystem && isModified) {
           outsideItems.push({
             ...component,
             nodeId: component.nodeId || component.id,
             type: component.type || "COMPONENT",
-            reason:
-              "Not from design system - consider replacing with approved component"
+            reason: "Design system component has been modified",
+            modificationType: "overrides",
+            originalComponent: matchedLibraryComponent?.name || "Unknown",
+            suggestion:
+              "Review modifications or use original design system component"
           });
           console.log(
-            `❌ OUTSIDE: "${componentName}" marked as outside design system`
+            `🔄 MODIFIED: "${componentName}" marked as modified design system component`
           );
         }
       }
@@ -299,11 +269,11 @@ function compareComponents(
 
   const percentage = total > 0 ? (used / total) * 100 : 0;
 
-  console.log(`\n=== ANALYSIS COMPLETE ===`);
-  console.log(`✅ Components from design system: ${used}`);
-  console.log(`❌ Components outside design system: ${outsideItems.length}`);
-  console.log(`📊 Total components: ${total}`);
-  console.log(`📈 Design system usage: ${percentage.toFixed(1)}%`);
+  console.log(`\n=== COMPONENT ANALYSIS COMPLETE ===`);
+  console.log(`✅ Unmodified design system components: ${used}`);
+  console.log(`🔄 Modified design system components: ${outsideItems.length}`);
+  console.log(`📊 Total components analyzed: ${total}`);
+  console.log(`📈 Unmodified component usage: ${percentage.toFixed(1)}%`);
 
   return {
     used,
@@ -319,102 +289,56 @@ function compareVariables(
   currentVariables: any[],
   libraryVariables: any[]
 ): CategoryAnalysis {
-  console.log("=== VARIABLE ANALYSIS ===");
+  console.log("=== FRAME VARIABLE ANALYSIS ===");
+  console.log(`Variables in current frame: ${currentVariables.length}`);
+  console.log(`Design system variables available: ${libraryVariables.length}`);
 
-  let used = 0;
-  let total = 0;
-  let usedItems = [];
-  let outsideItems = [];
+  let usedFromDesignSystem = 0;
+  let totalVariablesInFrame = currentVariables.length;
+  let usedItems = []; // Variables in frame that are from design system
+  let outsideItems = []; // Variables in frame that are outside design system
 
   try {
+    // Analyze only the variables that are actually used in the current frame
     if (currentVariables) {
-      total = currentVariables.length;
-
       for (let i = 0; i < currentVariables.length; i++) {
         const variable = currentVariables[i];
         if (!variable) continue;
 
-        let isDesignSystem = false;
+        let isDesignSystemVar = false;
         const variableName = variable.name || "";
-        const varNameLower = variableName.toLowerCase();
+        const variableKey = variable.key || "";
 
-        console.log(`🔍 Analyzing variable: "${variableName}"`);
+        console.log(`🔍 Analyzing frame variable: "${variableName}"`);
 
-        // ENHANCED THEME VARIABLE DETECTION
-        // Check for design system theme patterns
-        const themePatterns = [
-          "theme",
-          "primary",
-          "secondary",
-          "accent",
-          "neutral",
-          "semantic",
-          "brand",
-          "color/",
-          "spacing/",
-          "typography/",
-          "elara"
-        ];
-
-        const isThemeVariable = themePatterns.some(
-          pattern =>
-            varNameLower.includes(pattern.toLowerCase()) ||
-            variableName.includes(pattern)
-        );
-
-        if (isThemeVariable) {
-          isDesignSystem = true;
-          console.log(
-            `✅ THEME VARIABLE MATCH: "${variableName}" detected as design system theme variable`
-          );
-        }
-
-        // Simple key matching for exact matches
-        if (!isDesignSystem && variable.key && libraryVariables) {
+        // Check if this frame variable matches any design system variable
+        if (libraryVariables) {
           for (let j = 0; j < libraryVariables.length; j++) {
             const libVar = libraryVariables[j];
-            if (libVar && libVar.key === variable.key) {
-              isDesignSystem = true;
-              console.log(`✅ KEY MATCH: "${variableName}" matched by key`);
+            if (
+              libVar &&
+              ((variableKey && libVar.key === variableKey) ||
+                (variableName &&
+                  libVar.name &&
+                  variableName.toLowerCase() === libVar.name.toLowerCase()))
+            ) {
+              isDesignSystemVar = true;
+              console.log(
+                `✅ DESIGN SYSTEM: "${variableName}" matches design system variable "${libVar.name}"`
+              );
               break;
             }
           }
         }
 
-        // Name pattern matching for theme variables
-        if (!isDesignSystem && libraryVariables) {
-          for (let j = 0; j < libraryVariables.length; j++) {
-            const libVar = libraryVariables[j];
-            if (libVar && libVar.name) {
-              const libName = libVar.name.toLowerCase();
-
-              if (
-                varNameLower === libName ||
-                varNameLower.includes("theme") ||
-                libName.includes("theme") ||
-                (varNameLower.includes("color") && libName.includes("color")) ||
-                (varNameLower.includes("primary") &&
-                  libName.includes("primary"))
-              ) {
-                isDesignSystem = true;
-                console.log(
-                  `✅ THEME NAME MATCH: "${variableName}" matched theme pattern`
-                );
-                break;
-              }
-            }
-          }
-        }
-
-        if (isDesignSystem) {
-          used++;
+        if (isDesignSystemVar) {
+          usedFromDesignSystem++;
           usedItems.push({
             ...variable,
             nodeId: variable.nodeId || variable.id,
             type: "VARIABLE"
           });
         } else {
-          // Enhanced violation info for variables
           outsideItems.push({
             ...variable,
             nodeId: variable.nodeId || variable.id,
@@ -428,6 +352,9 @@ function compareVariables(
             reason: "Hardcoded value - should use design system variable",
             violationType: "hardcoded-value"
           });
+          console.log(
+            `❌ OUTSIDE: "${variableName}" is not from design system`
+          );
         }
       }
     }
@@ -435,13 +362,22 @@ function compareVariables(
     console.error("Error in variable analysis:", error);
   }
 
-  const percentage = total > 0 ? (used / total) * 100 : 0;
+  const percentage =
+    totalVariablesInFrame > 0
+      ? (usedFromDesignSystem / totalVariablesInFrame) * 100
+      : 0;
+
+  console.log(`\n=== FRAME VARIABLE ANALYSIS COMPLETE ===`);
+  console.log(`✅ Variables from design system: ${usedFromDesignSystem}`);
+  console.log(`❌ Variables outside design system: ${outsideItems.length}`);
+  console.log(`📊 Total variables in frame: ${totalVariablesInFrame}`);
+  console.log(`📈 Design system usage in frame: ${percentage.toFixed(1)}%`);
 
   return {
-    used,
-    total,
+    used: usedFromDesignSystem,
+    total: totalVariablesInFrame,
     percentage,
-    unused: [],
+    unused: [], // Not showing unused design system variables anymore
     usedItems,
     outsideItems
   };
@@ -480,7 +416,7 @@ function generateRecommendations(analysis: AnalysisResult): string[] {
   // Component-specific recommendations (prioritized)
   if (analysis.categories.components.outsideItems.length > 0) {
     recommendations.push(
-      `🧩 ${analysis.categories.components.outsideItems.length} components are not from design system - replace with approved components`
+      `🔄 ${analysis.categories.components.outsideItems.length} design system components have been modified - review changes to maintain consistency`
     );
   }
 
@@ -517,7 +453,7 @@ function generateRecommendations(analysis: AnalysisResult): string[] {
   // Priority actions
   if (analysis.categories.components.percentage < 50) {
     recommendations.push(
-      `🚨 Priority: Focus on component compliance first - ${analysis.categories.components.outsideItems.length} non-standard components need attention`
+      `🚨 Priority: Focus on component modifications first - ${analysis.categories.components.outsideItems.length} modified design system components need review`
     );
   }
 
@@ -614,11 +550,16 @@ export function analyzeDesignSystemUsage(
         elementName: component.name || "Unnamed Component",
         name: component.name,
         type: component.type || "COMPONENT",
-        currentValue: `Custom ${component.type || "component"}`,
-        suggestion: "Replace with design system component",
+        currentValue: `Modified ${component.originalComponent ||
+          "design system component"}`,
+        suggestion:
+          component.suggestion ||
+          "Review modifications or use original design system component",
         category: "component",
-        reason: component.reason || "Not from design system",
-        violationType: "non-design-system-component"
+        reason: component.reason || "Design system component has been modified",
+        violationType: "modified-design-system-component",
+        modificationType: component.modificationType || "overrides",
+        originalComponent: component.originalComponent || "Unknown"
       })
     );
 
@@ -728,10 +669,15 @@ export function analyzeDesignSystemUsage(
     );
 
     // Detailed violation logging
-    console.log(`=== VIOLATIONS DETECTED ===`);
-    console.log(`🧩 Component violations: ${componentViolations.length}`);
+    console.log(`=== MODIFICATIONS DETECTED ===`);
+    console.log(`🔄 Modified components: ${componentViolations.length}`);
     componentViolations.forEach((comp, i) => {
-      if (i < 3) console.log(`  ${i + 1}. ${comp.elementName} (${comp.type})`);
+      if (i < 3)
+        console.log(
+          `  ${i + 1}. ${comp.elementName} (modified from ${
+            comp.originalComponent
+          })`
+        );
     });
 
     console.log(`🎨 Color violations: ${colorViolations.length}`);
