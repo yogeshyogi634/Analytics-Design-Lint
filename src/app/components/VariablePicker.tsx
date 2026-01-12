@@ -141,7 +141,7 @@ const VariablePicker: React.FC<VariablePickerProps> = ({ onClose }) => {
       {
         pluginMessage: {
           type: "analyze-design-system-usage",
-          libraryIndex: 0 // Use first library (Elara)
+          libraryIndex: 0 // Use first library
         }
       },
       "*"
@@ -516,7 +516,7 @@ const VariablePicker: React.FC<VariablePickerProps> = ({ onClose }) => {
         </div>
         <div className="loading-state">
           <div className="spinner"></div>
-          <p>Loading Elara Design System variables...</p>
+          <p>Loading design system variables...</p>
         </div>
       </div>
     );
@@ -910,8 +910,8 @@ const VariablePicker: React.FC<VariablePickerProps> = ({ onClose }) => {
                       color: "#1976d2"
                     }}
                   >
-                    💡 These components should be replaced with Elara Design
-                    System components for consistency
+                    💡 These components should be replaced with design system
+                    components for consistency
                   </div>
                 </div>
               )}
@@ -1544,7 +1544,7 @@ const VariablePicker: React.FC<VariablePickerProps> = ({ onClose }) => {
 
         {variables.length > 0 && (
           <div className="variable-picker-footer">
-            <p>{variables.length} variables from Elara Design System</p>
+            <p>{variables.length} variables from design system</p>
           </div>
         )}
       </div>

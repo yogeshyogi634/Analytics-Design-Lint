@@ -836,7 +836,7 @@ figma.ui.onmessage = msg => {
             libraryStatus.instructions = [
               "1. Go to Assets panel in Figma (shift + I)",
               "2. Click on the book icon (Libraries)",
-              "3. Find and enable your design system library (e.g., 'Elara Design System')",
+              "3. Find and enable your design system library",
               "4. Click 'Enable' next to the library name",
               "5. Refresh this plugin to see available variables"
             ];
@@ -1963,8 +1963,6 @@ figma.ui.onmessage = msg => {
                 const nodeName = node.name.toLowerCase();
 
                 // Check if it's a design system component
-                const isElaraDesignSystemComponent =
-                  nodeName.includes("elara") || node.name.includes("ELARA");
                 const isStateComponent =
                   /^(master\s+state|collapsed\s+state|state|default\s+state)/i.test(
                     nodeName
@@ -1986,17 +1984,11 @@ figma.ui.onmessage = msg => {
                     nodeId: node.id,
                     nodeName: node.name,
                     // Add metadata to help analysis engine
-                    isDesignSystemCandidate:
-                      isElaraDesignSystemComponent || isStateComponent,
-                    isCustomFrame:
-                      node.type === "FRAME" &&
-                      !isElaraDesignSystemComponent &&
-                      !isStateComponent
+                    isDesignSystemCandidate: isStateComponent,
+                    isCustomFrame: node.type === "FRAME" && !isStateComponent
                   });
                   if (usedComponents.length <= 20) {
-                    const typeLabel = isElaraDesignSystemComponent
-                      ? "[ELARA-DESIGN-SYSTEM]"
-                      : isStateComponent
+                    const typeLabel = isStateComponent
                       ? "[STATE-COMPONENT]"
                       : node.type === "FRAME"
                       ? "[CUSTOM-FRAME-NEEDS-ANALYSIS]"
@@ -2027,12 +2019,7 @@ figma.ui.onmessage = msg => {
                 const instanceName = node.name.toLowerCase();
                 const mainCompName = mainComp.name.toLowerCase();
 
-                // INCLUDE navigation instances from ELARA-DESIGN-SYSTEM and state components
-                const isElaraInstance =
-                  instanceName.includes("elara") ||
-                  node.name.includes("ELARA") ||
-                  mainCompName.includes("elara") ||
-                  mainComp.name.includes("ELARA");
+                // INCLUDE navigation instances from design system and state components
 
                 const isStateInstance =
                   /^(master\s+state|collapsed\s+state|state|default\s+state)/i.test(
@@ -2058,9 +2045,9 @@ figma.ui.onmessage = msg => {
                   mainCompName.includes("footer") ||
                   mainCompName.includes("sidebar");
 
-                // Include instance if it's from ELARA design system OR state component OR if it's not navigation
+                // Include instance if it's a state component OR if it's not navigation
                 const shouldIncludeInstance =
-                  isElaraInstance || isStateInstance || !isNavigationInstance;
+                  isStateInstance || !isNavigationInstance;
 
                 // Add the instance itself with mainComponent key for precise matching
                 if (
@@ -2083,11 +2070,7 @@ figma.ui.onmessage = msg => {
                       `Found instance: ${node.name} → ${
                         mainComp.name
                       } (mainKey: ${mainComp.key}) ${
-                        isElaraInstance
-                          ? "[ELARA-DESIGN-SYSTEM]"
-                          : isStateInstance
-                          ? "[STATE-COMPONENT]"
-                          : ""
+                        isStateInstance ? "[STATE-COMPONENT]" : ""
                       }`
                     );
                   }
